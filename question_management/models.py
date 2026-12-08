@@ -37,7 +37,12 @@ class Question(models.Model):
             self.order = 1
         
         if not self.slug:
-            self.slug = slugify(self.title)
+            base_slug = slugify(self.title)
+            self.slug = base_slug
+            suffix = 2
+            while Question.objects.filter(slug=self.slug).exclude(pk=self.pk).exists():
+                self.slug = f"{base_slug}-{suffix}"
+                suffix += 1
             
         super().save(*args,**kwargs)
             

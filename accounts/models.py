@@ -47,7 +47,7 @@ def create_faculty_profile(sender,instance,created,**kwargs):
         
 def create_student_profile(sender,instance,created,**kwargs):
     if created and instance.role == "student":
-        FacultyProfile.objects.create(user=instance)
+        StudentProfile.objects.create(user=instance)
         
 post_save.connect(create_faculty_profile,sender=User)
 
