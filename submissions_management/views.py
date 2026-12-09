@@ -1,6 +1,10 @@
 from django.shortcuts import render,get_object_or_404
+from django.db.models import Sum
+from decimal import Decimal
 
 from rest_framework.generics import ListCreateAPIView,UpdateAPIView
+from rest_framework.views import APIView
+from rest_framework.response import Response
 
 from rest_framework.exceptions import PermissionDenied
 
@@ -13,6 +17,7 @@ from submissions_management.serializers import SubmissionSerializer
 from submissions_management.models import Submission
 
 from assessment_management.models import Assessment
+from answer_management.models import Answer
 
 # Create your views here.
 
@@ -71,3 +76,56 @@ class SubmitSubmissionView(UpdateAPIView):
             status='completed',
             submitted_at=timezone.now()
         )
+
+
+class SubmissionResultView(APIView):
+
+    authentication_classes = [authentication.TokenAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk=None):
+
+        if request.user.role != 'student':
+            raise PermissionDenied("Only students can view submission results.")
+
+        submission = get_object_or_404(
+            Submission.objects.select_related('assessment'),
+            id=pk,
+            student=request.user
+        )
+
+        answers = Answer.objects.filter(
+            submission=submission
+        ).select_related('question').order_by('question__order')
+
+        question_count = submission.assessment.questions.count()
+        answer_count = answers.count()
+        ungraded_count = answers.filter(mark__isnull=True).count()
+
+        result_ready = (
+            submission.status == 'completed'
+            and answer_count == question_count
+            and ungraded_count == 0
+        )
+
+        total_marks = answers.aggregate(total=Sum('mark'))['total']
+
+        return Response({
+            'submission_id': submission.id,
+            'assessment_id': submission.assessment_id,
+            'submission_status': submission.status,
+            'result_status': 'ready' if result_ready else 'pending',
+            'total_marks': (
+                str(total_marks if total_marks is not None else Decimal('0.00'))
+                if result_ready else None
+            ),
+            'answers': [
+                {
+                    'question_id': answer.question_id,
+                    'question_title': answer.question.title,
+                    'mark': str(answer.mark) if answer.mark is not None else None,
+                    'remark': answer.remark,
+                }
+                for answer in answers
+            ],
+        })

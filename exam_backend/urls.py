@@ -25,7 +25,7 @@ from question_management.views import QuestionCreateView,QuestionRetrieveUpdateD
 
 from rest_framework.authtoken.views import ObtainAuthToken
 
-from submissions_management.views import SubmissionListCreateView,SubmitSubmissionView
+from submissions_management.views import SubmissionListCreateView,SubmitSubmissionView,SubmissionResultView
 
 from answer_management.views import AnswerListCreateView,AnswerEvaluationView
 
@@ -50,6 +50,7 @@ urlpatterns = [
     #submissions
     path('assessment/<int:pk>/submissions/',SubmissionListCreateView.as_view()),
     path('submission/<int:pk>/submit/',SubmitSubmissionView.as_view()),
+    path('submission/<int:pk>/result/',SubmissionResultView.as_view()),
 
     #answers
     path('submission/<int:submission_id>/question/<int:question_id>/answers/',AnswerListCreateView.as_view()),
