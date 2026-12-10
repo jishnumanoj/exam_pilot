@@ -108,7 +108,14 @@ class SubmissionResultView(APIView):
             and ungraded_count == 0
         )
 
-        total_marks = answers.aggregate(total=Sum('mark'))['total']
+        # Sum ignores NULL marks, so this is the student's running subtotal
+        # for answers that have already been graded.
+        marks_earned_so_far = answers.aggregate(total=Sum('mark'))['total']
+        marks_earned_so_far = (
+            marks_earned_so_far
+            if marks_earned_so_far is not None
+            else Decimal('0.00')
+        )
 
         return Response({
             'submission_id': submission.id,
@@ -116,9 +123,13 @@ class SubmissionResultView(APIView):
             'submission_status': submission.status,
             'result_status': 'ready' if result_ready else 'pending',
             'total_marks': (
-                str(total_marks if total_marks is not None else Decimal('0.00'))
+                str(marks_earned_so_far)
                 if result_ready else None
             ),
+            'marks_earned_so_far': str(marks_earned_so_far),
+            'graded_answer_count': answer_count - ungraded_count,
+            'ungraded_answer_count': ungraded_count,
+            'question_count': question_count,
             'answers': [
                 {
                     'question_id': answer.question_id,
